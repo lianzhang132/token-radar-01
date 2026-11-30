@@ -412,6 +412,19 @@
     );
   }
 
+  // The fastest movers this week: the board's three quickest gainers and three quickest losers,
+  // by seven-day growth, so the momentum at the board's edges is named, not just implied.
+  function moversText() {
+    var s = DATA.stats;
+    if (!s || !s.top_gainers || !s.top_losers) return '';
+    function names(list) {
+      return list.map(function (r) { return r.name + ' (' + fmtPct(r.change_7d) + ')'; }).join(', ');
+    }
+    var g = s.top_gainers.length ? names(s.top_gainers) : 'none on record';
+    var l = s.top_losers.length ? names(s.top_losers) : 'none on record';
+    return 'Gaining fastest: ' + g + '. Shrinking fastest: ' + l + '. A launch lands on momentum, so the gainers are the ones whose curve is rising into a launch window; the losers are the ones to watch for a turn before farming.';
+  }
+
   function modelPanel() {
     var m = DATA.model;
     return el('section', { class: 'panel model' },
@@ -429,6 +442,8 @@
       el('p', { text: boardStatsText() }),
       el('h3', { text: 'Where the opportunity sits' }),
       categoryBreakdown(),
+      el('h3', { text: 'Fastest movers this week' }),
+      el('p', { text: moversText() }),
       el('h3', { text: 'How to read the board' }),
       el('p', { text: 'Rank is by implied value, strongest first. The top three are the spotlight above. Use the filters to narrow by category, chain or watchlist membership, and sort any column by tapping its header. Select a row to see its model inputs, why it ranks where it does, and its farm plan. The Live token tab sets aside the protocols that already trade, with their market caps shown as facts, not models.' }),
       el('h3', { text: 'What the model does not know' }),

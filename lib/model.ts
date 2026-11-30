@@ -286,6 +286,8 @@ export interface BoardStats {
   tvl_max_usd: number;
   oldest_age_days: number | null;
   newest_age_days: number | null;
+  top_gainers: { slug: string; name: string; change_7d: number }[];
+  top_losers: { slug: string; name: string; change_7d: number }[];
 }
 
 export function boardStats(board: BoardRow[]): BoardStats {
@@ -306,6 +308,21 @@ export function boardStats(board: BoardRow[]): BoardStats {
   }
   const tvls = board.map((r) => r.tvl_usd);
   const ages = board.map((r) => r.age_days).filter((a): a is number => a !== null);
+  // The fastest movers this week: the three pre-token protocols gaining fastest and the three
+  // shrinking fastest, by seven-day growth. A launch lands on momentum, so the board's extremes
+  // are worth naming: the gainers are the ones whose curve is rising into a launch window, and
+  // the losers are the ones to watch for a turn before farming.
+  const withGrowth = board.filter((r) => r.change_7d !== null);
+  const gainers = withGrowth
+    .slice()
+    .sort((a, b) => (b.change_7d ?? 0) - (a.change_7d ?? 0))
+    .slice(0, 3)
+    .map((r) => ({ slug: r.slug, name: r.name, change_7d: r.change_7d ?? 0 }));
+  const losers = withGrowth
+    .slice()
+    .sort((a, b) => (a.change_7d ?? 0) - (b.change_7d ?? 0))
+    .slice(0, 3)
+    .map((r) => ({ slug: r.slug, name: r.name, change_7d: r.change_7d ?? 0 }));
   return {
     rows: board.length,
     median_implied_usd: median,
@@ -315,6 +332,8 @@ export function boardStats(board: BoardRow[]): BoardStats {
     tvl_max_usd: tvls.length ? Math.max(...tvls) : 0,
     oldest_age_days: ages.length ? Math.max(...ages) : null,
     newest_age_days: ages.length ? Math.min(...ages) : null,
+    top_gainers: gainers,
+    top_losers: losers,
   };
 }
 
