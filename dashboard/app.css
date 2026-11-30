@@ -118,7 +118,20 @@ tbody tr[data-selected="true"] { background: var(--accent-soft); }
 .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
 .model { margin-top: var(--step-4); padding: var(--step-5); display: grid; gap: var(--step-3); }
+.model h3 { margin-top: var(--step-3); font-size: 15px; }
+.model p { max-width: 78ch; color: var(--ink-soft); }
+.model p.sub { color: var(--muted); }
 .formula { font-family: var(--font-num); font-size: 13px; line-height: 1.7; color: var(--muted); overflow-wrap: anywhere; }
+.mults { width: 100%; border-collapse: collapse; font-size: 13px; }
+.mults th, .mults td { padding: var(--step-2) var(--step-3); border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+.mults th { color: var(--muted); font-size: 12px; font-weight: 500; }
+.mults td:first-child { font-weight: 600; white-space: nowrap; }
+.mults td.num { font-family: var(--font-num); white-space: nowrap; }
+.cats { margin: 0; padding: 0; list-style: none; display: grid; gap: var(--step-1); max-width: 560px; }
+.cats li { display: flex; align-items: baseline; justify-content: space-between; gap: var(--step-3); padding: var(--step-1) 0; border-bottom: 1px solid var(--border); }
+.cats li:last-child { border-bottom: 0; }
+.cats b { font-weight: 600; }
+.detail-section p { color: var(--ink-soft); }
 .empty { padding: var(--step-7) var(--step-5); text-align: center; display: grid; gap: var(--step-3); justify-items: center; }
 .empty p { color: var(--muted); }
 .button { min-height: 36px; padding: 0 var(--step-4); border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--surface); }

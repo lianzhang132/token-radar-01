@@ -75,6 +75,40 @@ export const MODEL: ModelConstants = {
 /** The model's version label: the dashboard names it. */
 export const MODEL_VERSION = 'radar-2';
 
+/** The model's own documentation: what each part of radar-2 means, in the words the dashboard shows. */
+export interface ModelDoc {
+  version: string;
+  formula: string;
+  base: string;
+  growth: string;
+  maturity: string;
+  breadth: string;
+  capital_tiers: string;
+  hold_windows: string;
+  gas: string;
+  farm_plan: string;
+  limits: string[];
+}
+
+export const MODEL_DOC: ModelDoc = {
+  version: MODEL_VERSION,
+  formula: 'implied = round(tvl_usd x 0.25 x growth x maturity x breadth)',
+  base: 'TVL times 0.25: the size of the pie a launch would split. A protocol holding $1B of TVL is scored as if its token, were it to launch, would claim a quarter of that value.',
+  growth: 'Seven-day growth, clamped to -60%..120%, then weighted by 0.5: a protocol gaining users now scores up to 1.60, one shrinking scores down to 0.70. Momentum is the launch landing on a rising curve.',
+  maturity: 'Age since first listing, from 0.60 for a brand-new protocol to 1.00 at three years: the best record of a team that ships without a token. An unlisted age is read as one year, 0.73.',
+  breadth: 'Chains served, 1.00 for one chain rising by 0.05 per extra chain to 1.20 at five or more: a protocol live on five chains reaches five audiences, and a launch there is worth more than the same TVL on one.',
+  capital_tiers: 'Farm capital is sized by the protocol own TVL: $250 where TVL is $5B or more, $150 at $1B, $100 at $100M, $50 below that. A bigger protocol gets a bigger position because its pools are deeper and its rewards are likelier to pay.',
+  hold_windows: 'The hold is sized by age: 60 days for a protocol under six months old, 45 days under a year, 30 days older. Younger protocols get a longer qualifying window because their activity is thinner and a longer record is what counts.',
+  gas: 'Gas is priced by the chain the position lives on: dear on Ethereum mainnet, about $8 to set up and $4 a week, and cheap everywhere else, about $1 to set up and $0.50 a week. The first transaction is kept under $10 on Ethereum and under $1 elsewhere.',
+  farm_plan: 'Six steps per protocol, derived from its own category, chains, TVL and age: a fresh wallet, the category action with capital sized by TVL, a weekly action, a hold sized by age, a claim from the protocol own page only, and a farm log. No protocol name is ever special-cased.',
+  limits: [
+    'The model knows only the snapshot: TVL, seven-day growth, listing age, chains, category. It knows nothing about the team, audits, tokenomics or a launch date.',
+    'Implied value is an estimate of what a token might be worth, not a price and not a promise: a launch can be worth far less, or nothing.',
+    'A protocol can score high and still never launch a token; the board ranks the opportunity, not the certainty.',
+    'The snapshot is one day, 2026-11-14: a protocol that grows or shrinks after that day keeps the score it had then, until the next snapshot.',
+  ],
+};
+
 /** The early radar takes every rankable pre-token protocol below the watchlist floor. */
 export const EARLY_CAP = 400;
 
@@ -158,6 +192,9 @@ export interface RadarData {
   live_size: number;
   rows: RadarRow[];
   live: LiveRow[];
+  model_doc: ModelDoc;
+  explanations: Record<string, string>;
+  stats: BoardStats;
 }
 
 /** Why the snapshot is not one this model can score. */
@@ -208,6 +245,77 @@ export function impliedValue(
   const base = protocol.tvl_usd * model.base_multiple;
   const implied = Math.max(1, Math.round(base * growthMult * maturityMult * breadthMult));
   return { implied, growthPct, growthMult, maturityMult, breadthMult, age };
+}
+
+/** Why one row ranks where it does, in plain words: the four inputs, each in its own sentence. */
+export function explainRow(row: BoardRow): string {
+  const tvl = row.tvl_usd >= 1e9 ? `$${(row.tvl_usd / 1e9).toFixed(2)}B` : `$${Math.round(row.tvl_usd / 1e6)}M`;
+  const growth =
+    row.change_7d === null
+      ? 'no seven-day change on record'
+      : `seven-day growth of ${row.change_7d >= 0 ? '+' : ''}${row.change_7d.toFixed(2)}%`;
+  const age =
+    row.age_days === null
+      ? 'an unlisted age, read as one year'
+      : row.age_days >= 365
+        ? `${(row.age_days / 365).toFixed(1)} years with no token`
+        : `${row.age_days} days with no token`;
+  const chains = row.chains.length <= 1 ? 'one chain' : `${row.chains.length} chains`;
+  const standing =
+    row.rank <= 3
+      ? ` That puts it at rank ${row.rank} of the board, among the strongest implied values the snapshot holds.`
+      : row.rank <= 10
+        ? ` That puts it inside the board's top ten.`
+        : '';
+  return (
+    `${row.name} holds ${tvl} of TVL, so its base is a quarter of that. ` +
+    `It shows ${growth}, which moves its growth multiplier to ${row.model.growth_multiplier.toFixed(2)}. ` +
+    `It has run ${age}, so its maturity multiplier is ${row.model.maturity_multiplier.toFixed(2)}, ` +
+    `and it serves ${chains}, so its breadth multiplier is ${row.model.breadth_multiplier.toFixed(2)}. ` +
+    `Together those give an implied value of $${row.implied_value_usd.toLocaleString('en-US')}.${standing}`
+  );
+}
+
+/** The board at a glance: the summary the dashboard's model panel shows. */
+export interface BoardStats {
+  rows: number;
+  median_implied_usd: number;
+  top_category: string | null;
+  top_category_rows: number;
+  tvl_min_usd: number;
+  tvl_max_usd: number;
+  oldest_age_days: number | null;
+  newest_age_days: number | null;
+}
+
+export function boardStats(board: BoardRow[]): BoardStats {
+  const implied = board.map((r) => r.implied_value_usd).sort((a, b) => a - b);
+  const median = implied.length === 0 ? 0 : implied[Math.floor(implied.length / 2)]!;
+  const byCategory = new Map<string, number>();
+  for (const r of board) {
+    const c = r.category ?? 'Other';
+    byCategory.set(c, (byCategory.get(c) ?? 0) + 1);
+  }
+  let topCategory: string | null = null;
+  let topCount = 0;
+  for (const [c, n] of byCategory) {
+    if (n > topCount) {
+      topCategory = c;
+      topCount = n;
+    }
+  }
+  const tvls = board.map((r) => r.tvl_usd);
+  const ages = board.map((r) => r.age_days).filter((a): a is number => a !== null);
+  return {
+    rows: board.length,
+    median_implied_usd: median,
+    top_category: topCategory,
+    top_category_rows: topCount,
+    tvl_min_usd: tvls.length ? Math.min(...tvls) : 0,
+    tvl_max_usd: tvls.length ? Math.max(...tvls) : 0,
+    oldest_age_days: ages.length ? Math.max(...ages) : null,
+    newest_age_days: ages.length ? Math.min(...ages) : null,
+  };
 }
 
 /** DefiLlama's version-marker rule: a name ending in a release is a pool of another protocol. */
@@ -442,6 +550,9 @@ export function buildRadar(snapshot: Snapshot, model: ModelConstants = MODEL): {
     floor_usd: snapshot.floor_usd,
     model,
     model_version: MODEL_VERSION,
+    model_doc: MODEL_DOC,
+    explanations: Object.fromEntries(board.map((r) => [r.slug, explainRow(r)])),
+    stats: boardStats(board),
     watchlist_size: snapshot.watchlist.length,
     watchlist: snapshot.watchlist,
     board_size: board.length,

@@ -10,6 +10,27 @@ Token Radar ranks pre-token DeFi protocols by implied value and shows how to far
 
 `main.ts` reads the sealed DefiLlama snapshot (758 protocols, 40 on the watchlist) and scores every pre-token protocol with one function of the snapshot's own figures: TVL, seven-day growth, age with no token, and how many chains it already serves. The board covers all 40 watchlist protocols plus every rankable pre-token protocol below the watchlist floor — 226 rows — each with a six-step farm plan priced by the chain the position lives on. The dashboard (`dashboard/`) renders the board, a detail view for every protocol, and filters by category, chain and watchlist membership. No network, no framework.
 
+## The model, radar-2
+
+Implied value is one function of the snapshot's own figures, the same for every row:
+
+```
+implied = round(tvl_usd x 0.25 x growth x maturity x breadth)
+```
+
+- **Base — TVL x 0.25.** The size of the pie a launch would split. A protocol holding $1B of TVL is scored as if its token, were it to launch, would claim a quarter of that value.
+- **Growth — seven-day change, clamped to -60%..120%, weighted by 0.5.** A protocol gaining users now scores up to 1.60; one shrinking scores down to 0.70. Momentum is the launch landing on a rising curve.
+- **Maturity — age since first listing, 0.60 to 1.00 at three years.** The best record of a team that ships without a token. An unlisted age is read as one year (0.73).
+- **Breadth — chains served, 1.00 for one chain rising 0.05 per extra chain to 1.20 at five or more.** A protocol live on five chains reaches five audiences, and a launch there is worth more than the same TVL on one.
+
+No protocol name is ever special-cased. The dashboard states the formula in full, shows a worked example for the top row, and explains every row in plain words: open any protocol's detail view and the "Why this rank" section says, from its own figures, why it ranks where it does. The page also recomputes every row's implied value from the snapshot figures, so the number on screen is the same arithmetic `board.json` carries.
+
+**The early radar.** The watchlist is the floor, never the ceiling: the board covers all 40 watchlist protocols and adds every rankable pre-token protocol below the $50M floor, by TVL, up to 400 — 186 early rows. A protocol is rankable when it records no token at all, is not an exchange, and is not a versioned pool of another protocol. The 24 live-token protocols are set aside with their market caps shown as facts, not models.
+
+**Farm plans.** Six steps per protocol, derived from its own category, chains, TVL and age: a fresh wallet, the category action with capital sized by TVL ($250 at $5B+, $150 at $1B, $100 at $100M, $50 below), a weekly action, a hold sized by age (60 days under six months, 45 under a year, 30 older), a claim from the protocol's own page only, and a farm log. Gas is priced by the chain the position lives on: dear on Ethereum (about $8 to set up, $4 a week, first transaction under $10) and cheap everywhere else (about $1 to set up, $0.50 a week, first transaction under $1).
+
+**What the model does not know.** It knows only the snapshot: TVL, seven-day growth, listing age, chains, category. It knows nothing about the team, audits, tokenomics or a launch date. Implied value is an estimate of what a token might be worth, not a price and not a promise, and a protocol can score high and still never launch a token. The board ranks the opportunity, not the certainty.
+
 ## Run it
 
 ```sh

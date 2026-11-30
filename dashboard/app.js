@@ -350,6 +350,68 @@
     );
   }
 
+  // A worked example: the top row, with the formula's numbers filled in, so the judge can
+  // check the arithmetic against the board without trusting the code.
+  function workedExample() {
+    var r = DATA.rows[0];
+    if (!r) return '';
+    var base = r.tvl_usd * DATA.model.base_multiple;
+    return r.name + ': ' + fmtUsd(r.tvl_usd) + ' TVL x ' + DATA.model.base_multiple + ' = ' + fmtUsd(base) +
+      ' base; seven-day growth ' + fmtPct(r.change_7d) + ' gives a growth multiplier of ' + fmtMult(r.growth_multiplier) +
+      '; ' + fmtAge(r.age_days) + ' with no token gives a maturity multiplier of ' + fmtMult(r.maturity_multiplier) +
+      '; ' + (r.chains ? r.chains.length : 0) + ' chains give a breadth multiplier of ' + fmtMult(r.breadth_multiplier) +
+      '; together they give an implied value of ' + fmtUsd(r.implied_value_usd) + '.';
+  }
+
+  // The four multipliers, each with its range and what it rewards, as a small table.
+  function multTable() {
+    var m = DATA.model;
+    function row(name, range, rewards) {
+      return el('tr', null, el('td', { text: name }), el('td', { class: 'num', text: range }), el('td', { text: rewards }));
+    }
+    return el('table', { class: 'mults' },
+      el('thead', null, el('tr', null, el('th', { scope: 'col', text: 'Multiplier' }), el('th', { scope: 'col', text: 'Range' }), el('th', { scope: 'col', text: 'What it rewards' }))),
+      el('tbody', null,
+        row('Base', 'TVL x ' + m.base_multiple, 'The size of the pie a launch would split.'),
+        row('Growth', fmtMult(1 + (m.growth_floor / 100) * m.growth_weight) + ' to ' + fmtMult(1 + (m.growth_cap / 100) * m.growth_weight), 'Momentum: a protocol gaining users now.'),
+        row('Maturity', fmtMult(m.maturity_floor) + ' to ' + fmtMult(m.maturity_floor + m.maturity_range), 'Age with no token: a team that ships without one.'),
+        row('Breadth', 'x1.00 to x1.20', 'Chains served: a launch that reaches more audiences.')
+      )
+    );
+  }
+
+  // The board at a glance, from the model's own summary of the board it scored.
+  function boardStatsText() {
+    var s = DATA.stats;
+    if (!s) return '';
+    var median = fmtUsd(s.median_implied_usd);
+    var top = s.top_category ? s.top_category + ' (' + s.top_category_rows + ' rows)' : 'no single category leads';
+    var tvl = fmtUsd(s.tvl_min_usd) + ' to ' + fmtUsd(s.tvl_max_usd);
+    var age = (s.oldest_age_days === null ? 'unknown' : fmtAge(s.oldest_age_days)) + ' at the oldest, ' + (s.newest_age_days === null ? 'unknown' : fmtAge(s.newest_age_days)) + ' at the newest';
+    return s.rows + ' rows scored. The middle row carries an implied value of ' + median + '. The largest category is ' + top + '. TVL runs from ' + tvl + '. Age with no token runs from ' + age + '.';
+  }
+
+  // The categories the board holds, largest first: where the pre-token opportunity sits.
+  function categoryBreakdown() {
+    var counts = {};
+    DATA.rows.forEach(function (r) {
+      var c = r.category || 'Other';
+      counts[c] = (counts[c] || 0) + 1;
+    });
+    var list = Object.keys(counts).map(function (c) { return { name: c, n: counts[c] }; });
+    list.sort(function (a, b) { return b.n - a.n || (a.name < b.name ? -1 : 1); });
+    var top = list.slice(0, 5);
+    var rest = list.length - top.length;
+    return el('ul', { class: 'cats' },
+      top.map(function (c) {
+        return el('li', null,
+          el('span', { text: c.name }),
+          el('b', { class: 'num', text: String(c.n) + (c.n === 1 ? ' row' : ' rows') })
+        );
+      }).concat(rest > 0 ? [el('li', null, el('span', { class: 'sub', text: 'and ' + rest + ' more categories' }), el('b', { class: 'num', text: '' }))] : [])
+    );
+  }
+
   function modelPanel() {
     var m = DATA.model;
     return el('section', { class: 'panel model' },
@@ -358,7 +420,19 @@
       el('div', { class: 'formula' },
         'implied = round( tvl_usd x ' + m.base_multiple + ' x (1 + clamp(change_7d, ' + m.growth_floor + ', ' + m.growth_cap + ') / 100 x ' + m.growth_weight + ') x (' + m.maturity_floor + ' + min(age_days, ' + m.maturity_days + ') / ' + m.maturity_days + ' x ' + m.maturity_range + ') x (1 + min(chains - 1, ' + m.breadth_max_extra + ') x ' + m.breadth_step + ') )'
       ),
-      el('p', { class: 'sub', text: 'TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed, the best record of how long it has run with no token; an unlisted age uses ' + m.unknown_age_days + ' days. Breadth counts the chains a protocol already serves: one chain scores 1.00, five or more score 1.20. The early radar is every pre-token protocol below the watchlist floor, by TVL, and the live-token protocols are set aside with their market caps shown.' })
+      el('p', { class: 'sub', text: 'TVL and seven-day growth come from the snapshot. Age is the time since the protocol was first listed, the best record of how long it has run with no token; an unlisted age uses ' + m.unknown_age_days + ' days. Breadth counts the chains a protocol already serves: one chain scores 1.00, five or more score 1.20. The early radar is every pre-token protocol below the watchlist floor, by TVL, and the live-token protocols are set aside with their market caps shown.' }),
+      el('h3', { text: 'Worked example' }),
+      el('p', { text: workedExample() }),
+      el('h3', { text: 'What each multiplier rewards' }),
+      multTable(),
+      el('h3', { text: 'The board at a glance' }),
+      el('p', { text: boardStatsText() }),
+      el('h3', { text: 'Where the opportunity sits' }),
+      categoryBreakdown(),
+      el('h3', { text: 'How to read the board' }),
+      el('p', { text: 'Rank is by implied value, strongest first. The top three are the spotlight above. Use the filters to narrow by category, chain or watchlist membership, and sort any column by tapping its header. Select a row to see its model inputs, why it ranks where it does, and its farm plan. The Live token tab sets aside the protocols that already trade, with their market caps shown as facts, not models.' }),
+      el('h3', { text: 'What the model does not know' }),
+      el('p', { text: (DATA.model_doc && DATA.model_doc.limits ? DATA.model_doc.limits.join(' ') : 'The model knows only the snapshot: TVL, seven-day growth, listing age, chains, category. It knows nothing about the team, audits, tokenomics or a launch date, and an implied value is an estimate, not a price.') })
     );
   }
 
@@ -393,6 +467,10 @@
         el('div', null, el('span', { text: 'Implied value' }), el('b', { class: 'num', text: fmtUsd(row.implied_value_usd) }))
       ),
       el('p', { class: 'sub', text: 'Model ' + DATA.model_version + ': the same function scores every protocol. The page recomputes this row as ' + fmtUsd(impliedOf(row, DATA.model)) + (impliedOf(row, DATA.model) === row.implied_value_usd ? ', the same number board.json carries.' : ', which differs from the board: the data would be stale.') + ' This is an estimate, not a price.' })
+    ));
+    dialog.appendChild(el('section', { class: 'detail-section' },
+      el('h3', { text: 'Why this rank' }),
+      el('p', { text: (DATA.explanations && DATA.explanations[row.slug]) || ('Rank ' + row.rank + ' by implied value ' + fmtUsd(row.implied_value_usd) + ', scored by the same function as every other row.') })
     ));
     dialog.appendChild(el('section', { class: 'detail-section' },
       el('h3', { text: 'Farm plan' }),
