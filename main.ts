@@ -140,10 +140,10 @@ function selfCheck(): string[] {
       bad.push(`screenshots: ${n} is ${size.w}x${size.h}`);
     }
   }
-  const dossier = readFileSync(join(out, 'dossier.json'), 'utf8');
+  const dossierBuf = readFileSync(join(out, 'dossier.json'));
   const rebuilt = buildDossier(out, { text_max_bytes: TEXT_MAX_BYTES, screenshots: SCREENSHOT_CAPS, dashboard: { max_files: 400, max_bytes: 4_194_304 } });
-  if (dossier !== rebuilt) bad.push('dossier_matches: the dossier is not what buildDossier writes');
-  if (Buffer.byteLength(dossier, 'utf8') > 1_572_864) bad.push('dossier_matches: the dossier is over 1.5 MiB');
+  if (!dossierBuf.equals(Buffer.from(rebuilt))) bad.push('dossier_matches: the dossier is not what buildDossier writes');
+  if (dossierBuf.length > 1_572_864) bad.push('dossier_matches: the dossier is over 1.5 MiB');
   return bad;
 }
 
